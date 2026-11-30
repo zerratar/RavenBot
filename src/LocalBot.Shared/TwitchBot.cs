@@ -278,16 +278,18 @@ namespace RavenBot
             var evt = new CheerBitsEvent(
                     "twitch",
                     e.ChatMessage.Channel,
-                    e.ChatMessage.Id,
+                    e.ChatMessage.UserId,
                     e.ChatMessage.Username,
                     e.ChatMessage.DisplayName,
                     e.ChatMessage.IsModerator,
                     e.ChatMessage.IsSubscriber,
                     e.ChatMessage.IsVip,
-                    e.ChatMessage.Bits);
+                    e.ChatMessage.Bits,
+                    e.ChatMessage.Id);
+            // the game sends it on to RavenNest for the cheerer's loyalty (TwitchCheerer); RavenNest takes these
+            // straight from the global bot only
             this.messageBus.Send(nameof(CheerBitsEvent), evt);
             await this.AnnounceAsync(Localization.Twitch.THANK_YOU_BITS, e.ChatMessage.DisplayName, e.ChatMessage.Bits);
-            await OnUserCheerImplAsync(evt, true);
         }
 
         private async Task OnCommandReceivedAsync(object sender, OnChatCommandReceivedArgs e)
@@ -468,7 +470,8 @@ namespace RavenBot
                     e.ReSubscriber.IsModerator,
                     e.ReSubscriber.IsSubscriber,
                     months,
-                    false));
+                    false,
+                    e.ReSubscriber.Id));
 
             //this.Broadcast("", Localization.Twitch.THANK_YOU_RESUB, e.ReSubscriber.DisplayName);
         }
@@ -484,9 +487,8 @@ namespace RavenBot
                     null,
                     e.Subscriber.IsModerator,
                     e.Subscriber.IsSubscriber,
-                    1, true);
+                    1, true, e.Subscriber.Id);
             this.messageBus.Send(nameof(UserSubscriptionEvent), sub);
-            await OnUserSubImplAsync(sub, true);
             //this.Broadcast("", Localization.Twitch.THANK_YOU_SUB, e.Subscriber.DisplayName);
         }
 
@@ -501,10 +503,9 @@ namespace RavenBot
                     null,
                     e.GiftedSubscription.IsModerator,
                     e.GiftedSubscription.IsSubscriber,
-                    1, false);
+                    1, false, e.GiftedSubscription.Id, System.Math.Max(1, e.GiftedSubscription.MsgParamMassGiftCount));
 
             this.messageBus.Send(nameof(UserSubscriptionEvent), sub);
-            await OnUserSubImplAsync(sub, true);
             //this.Broadcast("", Localization.Twitch.THANK_YOU_SUB, e.GiftedSubscription.DisplayName);
         }
 
@@ -512,16 +513,16 @@ namespace RavenBot
         {
             var sub = new UserSubscriptionEvent("twitch",
                 e.Channel,
-                e.GiftedSubscription.Id,
+                e.GiftedSubscription.UserId,
                 e.GiftedSubscription.Login,
                 e.GiftedSubscription.DisplayName,
                 e.GiftedSubscription.MsgParamRecipientId,
                 e.GiftedSubscription.IsModerator,
                 e.GiftedSubscription.IsSubscriber,
                 1,
-                false);
+                false,
+                e.GiftedSubscription.Id);
             this.messageBus.Send(nameof(UserSubscriptionEvent), sub);
-            await OnUserSubImplAsync(sub, true);
             //this.Broadcast("", Localization.Twitch.THANK_YOU_GIFT_SUB, e.GiftedSubscription.DisplayName);
         }
 
