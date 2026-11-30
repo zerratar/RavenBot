@@ -25,54 +25,56 @@ namespace ROBot.Core.Chat.Twitch
             ITwitchCommandClient twitch,
             TwitchLib.Client.Models.ChatMessage msg)
         {
+            // cheers count for the cheerer's loyalty with the streamer (RavenNest) whether the game is running or not;
+            // the game hears of them only while it is (RavenfallConnection)
+            if (msg.Bits > 0)
+            {
+                messageBus.Send(
+                    nameof(CheerBitsEvent),
+                    new CheerBitsEvent(
+                        "twitch",
+                        msg.Channel,
+                        msg.UserId,
+                        msg.Username,
+                        msg.DisplayName,
+                        msg.IsModerator,
+                        msg.IsSubscriber,
+                        msg.IsVip,
+                        msg.Bits,
+                        msg.Id)
+                );
+                return;
+            }
+
             var channel = new TwitchCommand.TwitchChannel(msg.Channel);
             var session = game.GetSession(channel);
             if (session != null)
             {
-                if (msg.Bits > 0)
+                var m = msg.Message;
+                if (string.IsNullOrEmpty(m) || m.StartsWith("!"))
                 {
-                    messageBus.Send(
-                        nameof(CheerBitsEvent),
-                        new CheerBitsEvent(
-                            "twitch",
-                            msg.Channel,
-                            msg.Id,
-                            msg.Username,
-                            msg.DisplayName,
-                            msg.IsModerator,
-                            msg.IsSubscriber,
-                            msg.IsVip,
-                            msg.Bits)
-                    );
+                    return;
                 }
-                else
+
+                var connection = game.GetConnection(session);
+                if (connection != null)
                 {
-                    var m = msg.Message;
-                    if (string.IsNullOrEmpty(m) || m.StartsWith("!"))
+                    var player = session.Get(msg.UserId);
+                    if (player != null && !string.IsNullOrEmpty(player.Username))
                     {
-                        return;
+                        await connection[msg.Id].SendChatMessageAsync(player, msg.Message);
                     }
-
-                    var connection = game.GetConnection(session);
-                    if (connection != null)
-                    {
-                        var player = session.Get(msg.UserId);
-                        if (player != null && !string.IsNullOrEmpty(player.Username))
-                        {
-                            await connection[msg.Id].SendChatMessageAsync(player, msg.Message);
-                        }
-                    }
-
-                    // check if this contains the name of the bot
-                    //var mention = "@" + twitch.GetBotName();
-
-                    //if (msg.Message.ToLower().Contains(mention.ToLower()))
-                    //{
-                    //    // check if message contains any known command names
-                    //    // if so, use chatgpt with description of all commands on how they can be used.
-                    //    // ooor. just return the description of the command.
-                    //}
                 }
+
+                // check if this contains the name of the bot
+                //var mention = "@" + twitch.GetBotName();
+
+                //if (msg.Message.ToLower().Contains(mention.ToLower()))
+                //{
+                //    // check if message contains any known command names
+                //    // if so, use chatgpt with description of all commands on how they can be used.
+                //    // ooor. just return the description of the command.
+                //}
             }
         }
     }

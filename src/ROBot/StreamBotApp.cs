@@ -227,10 +227,7 @@ namespace ROBot
 
         private async Task<bool> OnUserCheerImplAsync(CheerBitsEvent @event, bool addToQueueOnFailure)
         {
-            // TODO: implement
-            // 1. try send to raven nest
-            // 2. if failed, add to a retry queue with the same object
-            // return false if failed, true if success
+            // sent to RavenNest; on a failure kept for a retry (RavenNest counts an event it gets twice once)
             try
             {
                 var json = JsonConvert.SerializeObject(@event);
@@ -238,7 +235,9 @@ namespace ROBot
 #if DEBUG
                 using (var response = await httpClient.PostAsync("https://localhost:5001/api/robot/twitch-cheer", statsData))
 #else
-                using (var response = await httpClient.PostAsync("https://www.ravenfall.stream/api/robot/twitch-cheer", statsData))
+                // the bot runs on RavenNest's machine, and RavenNest takes these from that machine only (anyone could make
+                // them up otherwise); "localhost", since 127.0.0.1 is sent on to www.
+                using (var response = await httpClient.PostAsync("https://localhost/api/robot/twitch-cheer", statsData))
 #endif
                 {
                     response.EnsureSuccessStatusCode();
@@ -258,10 +257,7 @@ namespace ROBot
 
         private async Task<bool> OnUserSubImplAsync(UserSubscriptionEvent @event, bool addToQueueOnFailure)
         {
-            // TODO: implement
-            // 1. try send to raven nest
-            // 2. if failed, add to a retry queue with the same object
-            // return false if failed, true if success
+            // sent to RavenNest; on a failure kept for a retry (RavenNest counts an event it gets twice once)
             try
             {
                 var json = JsonConvert.SerializeObject(@event);
@@ -269,7 +265,9 @@ namespace ROBot
 #if DEBUG
                 using (var response = await httpClient.PostAsync("https://localhost:5001/api/robot/twitch-sub", statsData))
 #else
-                using (var response = await httpClient.PostAsync("https://www.ravenfall.stream/api/robot/twitch-sub", statsData))
+                // the bot runs on RavenNest's machine, and RavenNest takes these from that machine only (anyone could make
+                // them up otherwise); "localhost", since 127.0.0.1 is sent on to www.
+                using (var response = await httpClient.PostAsync("https://localhost/api/robot/twitch-sub", statsData))
 #endif
                 {
                     response.EnsureSuccessStatusCode();

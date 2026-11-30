@@ -12,6 +12,10 @@
         public string DisplayName { get; }
         public int Months { get; }
         public bool IsNew { get; }
+        // the notice's id, so RavenNest counts an event it gets twice once
+        public string EventId { get; }
+        // more than 0 on "X is gifting N subs": the N gifts come as events of their own
+        public int MassGiftCount { get; }
 
         public UserSubscriptionEvent(
             string platform,
@@ -23,7 +27,9 @@
             bool isModerator,
             bool isSubscriber,
             int months,
-            bool isNew)
+            bool isNew,
+            string eventId = null,
+            int massGiftCount = 0)
         {
             Platform = platform;
             Channel = channel;
@@ -35,6 +41,8 @@
             DisplayName = displayName;
             Months = months;
             IsNew = isNew;
+            EventId = eventId;
+            MassGiftCount = massGiftCount;
         }
     }
 }

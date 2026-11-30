@@ -45,7 +45,7 @@ namespace ROBot.Core.Chat.Twitch
         {
             try
             {
-                if (message == null || string.IsNullOrEmpty(message.Message) || message.Message.StartsWith("!"))
+                if (message == null || string.IsNullOrEmpty(message.Message) || (message.Message.StartsWith("!") && message.Bits <= 0))
                     return true;
 
                 if (messageHandler == null)

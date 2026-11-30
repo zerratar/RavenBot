@@ -722,14 +722,14 @@ namespace ROBot.Core.Chat.Twitch
             messageBus.Send(nameof(UserSubscriptionEvent),
                  new UserSubscriptionEvent(
                      "twitch", e.Channel, e.ReSubscriber.UserId, e.ReSubscriber.Login, e.ReSubscriber.DisplayName, null,
-                     e.ReSubscriber.IsModerator, e.ReSubscriber.IsSubscriber, months, false));
+                     e.ReSubscriber.IsModerator, e.ReSubscriber.IsSubscriber, months, false, e.ReSubscriber.Id));
         }
 
         private async Task OnNewSubAsync(object sender, OnNewSubscriberArgs e)
         {
             messageBus.Send(nameof(UserSubscriptionEvent),
                new UserSubscriptionEvent("twitch", e.Channel, e.Subscriber.UserId, e.Subscriber.Login, e.Subscriber.DisplayName,
-               null, e.Subscriber.IsModerator, e.Subscriber.IsSubscriber, 1, true));
+               null, e.Subscriber.IsModerator, e.Subscriber.IsSubscriber, 1, true, e.Subscriber.Id));
             //this.Broadcast(e.Channel, "", Localization.Twitch.THANK_YOU_SUB, e.Subscriber.DisplayName);
         }
 
@@ -737,16 +737,17 @@ namespace ROBot.Core.Chat.Twitch
         {
             messageBus.Send(nameof(UserSubscriptionEvent),
                 new UserSubscriptionEvent("twitch", e.Channel, e.GiftedSubscription.UserId, e.GiftedSubscription.Login,
-                e.GiftedSubscription.DisplayName, null, e.GiftedSubscription.IsModerator, e.GiftedSubscription.IsSubscriber, 1, false));
+                e.GiftedSubscription.DisplayName, null, e.GiftedSubscription.IsModerator, e.GiftedSubscription.IsSubscriber, 1, false,
+                e.GiftedSubscription.Id, System.Math.Max(1, e.GiftedSubscription.MsgParamMassGiftCount)));
             //this.Broadcast(e.Channel, "", Localization.Twitch.THANK_YOU_SUB, e.GiftedSubscription.DisplayName);
         }
 
         private async Task OnGiftedSubAsync(object sender, OnGiftedSubscriptionArgs e)
         {
             messageBus.Send(nameof(UserSubscriptionEvent),
-               new UserSubscriptionEvent("twitch", e.Channel, e.GiftedSubscription.Id, e.GiftedSubscription.Login,
+               new UserSubscriptionEvent("twitch", e.Channel, e.GiftedSubscription.UserId, e.GiftedSubscription.Login,
                e.GiftedSubscription.DisplayName, e.GiftedSubscription.MsgParamRecipientId, e.GiftedSubscription.IsModerator,
-               e.GiftedSubscription.IsSubscriber, 1, false));
+               e.GiftedSubscription.IsSubscriber, 1, false, e.GiftedSubscription.Id));
 
             //this.Broadcast(e.Channel, "", Localization.Twitch.THANK_YOU_GIFT_SUB, e.GiftedSubscription.DisplayName);
         }
