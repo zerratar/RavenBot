@@ -74,8 +74,8 @@ namespace RavenBot
             if (string.IsNullOrEmpty(appSettings.TwitchBotAuthToken))
             {
                 Console.WriteLine("Missing Twitch Bot Auth Token!");
-                Console.Write("Please enter the username of your Twitch Bot: ");
-                appSettings.TwitchBotUsername = Console.ReadLine();
+                Console.Write("Please enter the auth token of your Twitch Bot: ");
+                appSettings.TwitchBotAuthToken = Console.ReadLine();
                 appSettings.Save();
             }
             //{
