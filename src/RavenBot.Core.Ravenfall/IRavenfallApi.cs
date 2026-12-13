@@ -143,6 +143,9 @@ namespace RavenBot.Core.Ravenfall
         /// <summary>Outfits per skill: !outfit with what came after it (save, pin, a skill, auto on|off), sent as "outfit_command". Games from 0.9.7 read it.</summary>
         Task OutfitAsync(User author, string arguments);
 
+        /// <summary>Looks: !skin, !skin santa coat, !skin off chest, sent as "skin_command" with what came after it. Games from 0.9.9 read it.</summary>
+        Task SkinAsync(User author, string arguments);
+
         /// <summary>The tower: !tower with what came after it (leave, boss, part 3, 1-3, all part 3, map, info), sent as "tower_command". Games from 0.9.7 read it.</summary>
         Task TowerAsync(User author, string arguments);
 

@@ -513,6 +513,11 @@ namespace ROBot.Tests
             return Task.CompletedTask;
         }
 
+        public Task SkinAsync(User player, string arguments)
+        {
+            return Task.CompletedTask;
+        }
+
         public Task ToggleItemRequirementsAsync(User player)
         {
             return Task.CompletedTask;
