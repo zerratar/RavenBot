@@ -61,7 +61,9 @@ namespace ROBot.Core.Chat.Commands
                     }
                     else if (action == "start")
                     {
-                        await connection[cmd].DungeonStartAsync(player);
+                        // !dungeon start 50 (or all): one scroll now and the rest one by one (the game's auto use)
+                        if (rest.Length > 0) await connection[cmd].AutoUseAsync(player, "dungeon scroll " + rest);
+                        else await connection[cmd].DungeonStartAsync(player);
                     }
                     else if ((action == "skill" || action == "style") && rest.Length == 0)
                     {

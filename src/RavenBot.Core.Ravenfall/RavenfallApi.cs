@@ -163,7 +163,7 @@ namespace RavenBot.Core.Ravenfall
         public Task AutoRestAsync(User player, int startRestTime, int endRestTime) => SendAsync("auto_rest", player, new Arguments(startRestTime, endRestTime));
         public Task StopAutoRestAsync(User player) => SendAsync("auto_rest_stop", player);
         public Task RequestAutoRestStatusAsync(User player) => SendAsync("auto_rest_status", player);
-        public Task AutoUseAsync(User player, int amount) => SendAsync("auto_use", player, amount);
+        public Task AutoUseAsync(User player, string query) => SendAsync("auto_use", player, query ?? "");
         public Task StopAutoUseAsync(User player) => SendAsync("auto_use_stop", player);
         public Task RequestAutoUseStatusAsync(User player) => SendAsync("auto_use_status", player);
         public Task GetDpsAsync(User player) => SendAsync("dps", player);

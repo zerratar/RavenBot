@@ -198,7 +198,8 @@ namespace RavenBot.Core.Ravenfall
         Task AutoRestAsync(User player, int startRestTime, int endRestTime);
         Task StopAutoRestAsync(User player);
         Task RequestAutoRestStatusAsync(User player);
-        Task AutoUseAsync(User player, int amount);
+        /// <summary>!auto use: the words after "use" (an item and a count, stop, status or clear); the game parses them.</summary>
+        Task AutoUseAsync(User player, string query);
         Task StopAutoUseAsync(User player);
         Task RequestAutoUseStatusAsync(User player);
         Task SendChannelStateAsync(string platform, string channelName, bool inChannel, string message);

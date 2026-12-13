@@ -64,7 +64,9 @@ namespace ROBot.Core.Chat.Commands
                         }
                         else if (action == "start")
                         {
-                            await connection[cmd].RaidStartAsync(player);
+                            // !raid start 50 (or all): one scroll now and the rest one by one (the game's auto use)
+                            if (rest.Length > 0) await connection[cmd].AutoUseAsync(player, "raid scroll " + rest);
+                            else await connection[cmd].RaidStartAsync(player);
                             return;
                         }
                         else if (action == "stop")

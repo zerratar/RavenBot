@@ -93,35 +93,10 @@ namespace RavenBot.Core.Ravenfall.Commands
             }
         }
 
+        // the game parses the words (an item, a count or all, stop, status, clear) and keeps the queue
         private async Task HandleAutoUseAsync(ICommand cmd, IRavenfallClient connection, User player, string[] arguments)
         {
-            // here we require an item name and the amount or "stop|off".
-            var arg = arguments.LastOrDefault();
-            if (string.IsNullOrEmpty(arg) || arguments.Length <= 1)
-            {
-                return;
-            }
-
-            var itemName = string.Join(" ", arguments[..^2]);
-            // good! we have an amount
-            if (int.TryParse(arg, out var amount))
-            {
-                // get the item name by joining whatever is left in the arguments list
-                // since the item name may have spaces in the name.
-                await connection[cmd].AutoUseAsync(player, amount);
-                return;
-            }
-
-            if (itemName.Equals("stop", StringComparison.OrdinalIgnoreCase)
-                || itemName.Equals("off", StringComparison.OrdinalIgnoreCase)
-                || arguments[^1].Equals("stop", StringComparison.OrdinalIgnoreCase)
-                || arguments[^1].Equals("off", StringComparison.OrdinalIgnoreCase))
-            {
-                await connection[cmd].StopAutoUseAsync(player);
-                return;
-            }
-
-            await connection[cmd].RequestAutoUseStatusAsync(player);
+            await connection[cmd].AutoUseAsync(player, string.Join(" ", arguments));
         }
 
         private async Task HandleAutoRestAsync(ICommand cmd, IRavenfallClient connection, User player, string[] arguments)

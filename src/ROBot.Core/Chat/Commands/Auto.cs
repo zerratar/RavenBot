@@ -10,11 +10,11 @@ namespace ROBot.Core.Chat.Commands
     public class Auto : ChatCommandHandler
     {
         public override string Category => "Events";
-        public override string Description => "Let your character join raids and dungeons, go into the tower, or go resting, on their own. Auto tower is free; each automatic raid or dungeon join costs coins (patrons get some free every day), and auto rest costs coins for every second you rest. !auto limit sets how many coins auto join may spend a day.";
-        public override string UsageExample => "!auto dungeon on, !auto raid 5, !auto tower on, !auto rest 10 120, !auto rest off, !auto limit 50k, !auto limit off";
+        public override string Description => "Let your character join raids and dungeons, go into the tower, go resting, or use items, on their own. !auto use raid scroll 50 starts a raid with one of your scrolls whenever nothing else runs, and !auto use strength potion drinks the next one when it runs out. Auto tower is free; each automatic raid or dungeon join costs coins (patrons get some free every day), and auto rest costs coins for every second you rest. !auto limit sets how many coins auto join may spend a day.";
+        public override string UsageExample => "!auto dungeon on, !auto raid 5, !auto tower on, !auto rest 10 120, !auto rest off, !auto limit 50k, !auto use raid scroll 50, !auto use great strength potion, !auto use stop";
         public override System.Collections.Generic.IReadOnlyList<ChatCommandInput> Inputs { get; } = new System.Collections.Generic.List<ChatCommandInput>
         {
-            ChatCommandInput.Create("event", "What to do automatically: dungeon or raid joins them for you, tower goes into the tower whenever someone in the stream climbs, rest sends you resting when your rested time runs low. limit sets the most coins auto join may spend a day for all your characters together (an amount like 50k, off, or nothing to see what it has spent).", "dungeon", "raid", "tower", "rest", "limit").Required(),
+            ChatCommandInput.Create("event", "What to do automatically: dungeon or raid joins them for you, tower goes into the tower whenever someone in the stream climbs, rest sends you resting when your rested time runs low. limit sets the most coins auto join may spend a day for all your characters together (an amount like 50k, off, or nothing to see what it has spent). use uses an item again and again: a raid or dungeon scroll whenever nothing else runs, a potion, food or ferry scroll when its effect runs out.", "dungeon", "raid", "tower", "rest", "limit", "use").Required(),
             ChatCommandInput.Create("setting", "For dungeon or raid: on, off, status, or how many to join. For tower: on, off or status. For rest: off, status, or the rested minutes left when you start resting (with the stop minute after it). Leave it out on rest to rest whenever your rested time runs out, up to 120 minutes.", "on", "off", "status"),
             ChatCommandInput.Create("stop", "For rest only: the rested minutes to rest up to, for example !auto rest 10 120. A single number on its own is taken as this one."),
         };
@@ -105,39 +105,11 @@ namespace ROBot.Core.Chat.Commands
             return Task.CompletedTask;
         }
 
+        // !auto use raid scroll 50, !auto use strength potion, !auto use stop, !auto use status: the game parses the words
+        // (an item, a count or all, stop, status, clear) and keeps the queue
         private Task HandleAutoUseAsync(ICommand cmd, IRavenfallConnection connection, User player, string[] arguments)
         {
-            // here we require an item name and the amount or "stop|off".
-            var arg = arguments.LastOrDefault();
-            if (string.IsNullOrEmpty(arg) || arguments.Length <= 1)
-            {
-                return Task.CompletedTask;
-            }
-
-            var itemName = string.Join(" ", arguments[..^2]);
-            // good! we have an amount
-            if (int.TryParse(arg, out var amount))
-            {
-                // get the item name by joining whatever is left in the arguments list
-                // since the item name may have spaces in the name.
-                return connection[cmd].AutoUseAsync(player, amount);
-            }
-
-            if (itemName.Equals("stop", StringComparison.OrdinalIgnoreCase)
-                || itemName.Equals("clear", StringComparison.OrdinalIgnoreCase)
-                || itemName.Equals("reset", StringComparison.OrdinalIgnoreCase)
-                || itemName.Equals("off", StringComparison.OrdinalIgnoreCase)
-                || itemName.Equals("false", StringComparison.OrdinalIgnoreCase)
-                || arguments[^1].Equals("stop", StringComparison.OrdinalIgnoreCase)
-                || arguments[^1].Equals("clear", StringComparison.OrdinalIgnoreCase)
-                || arguments[^1].Equals("reset", StringComparison.OrdinalIgnoreCase)
-                || arguments[^1].Equals("off", StringComparison.OrdinalIgnoreCase)
-                || arguments[^1].Equals("false", StringComparison.OrdinalIgnoreCase))
-            {
-                return connection[cmd].StopAutoUseAsync(player);
-            }
-
-            return connection[cmd].RequestAutoUseStatusAsync(player);
+            return connection[cmd].AutoUseAsync(player, string.Join(" ", arguments));
         }
 
         private static async Task HandleAutoRestAsync(ICommand cmd, IRavenfallConnection connection, User player, string[] arguments)
