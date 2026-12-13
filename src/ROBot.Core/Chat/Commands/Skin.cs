@@ -8,7 +8,7 @@ namespace ROBot.Core.Chat.Commands
 {
     /// <summary>
     ///     Looks (the game's docs/event-cosmetics-and-pets-design.md): a look item has no stats and goes over what is worn in
-    ///     its slot. !skin sends "skin_command" with what came after it; the game answers. Games from 0.9.9 read it.
+    ///     its slot. !skin sends "skin_command" with what came after it; the game answers. Games with looks (after 0.9.8.3a) read it.
     /// </summary>
     public class Skin : ChatCommandHandler
     {
