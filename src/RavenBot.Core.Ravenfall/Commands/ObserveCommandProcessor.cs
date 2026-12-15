@@ -30,7 +30,13 @@ namespace RavenBot.Core.Ravenfall.Commands
 
             var targetPlayerName = cmd.Arguments?.Trim();
             Models.User player = null;
-            if (!string.IsNullOrEmpty(targetPlayerName))
+            if (!string.IsNullOrEmpty(targetPlayerName) && IsTavern(targetPlayerName))
+            {
+                // !show tavern and !show shop are for everyone: viewers can look at the streamer's shelves without
+                // asking (the game keeps a cooldown and leaves the camera alone while the streamer has it)
+                player = playerProvider.Get(targetPlayerName.ToLowerInvariant());
+            }
+            else if (!string.IsNullOrEmpty(targetPlayerName))
             {
                 if ((!IsIsland(targetPlayerName) || !cmd.IsVipPlus()) && !cmd.IsModeratorPlus())
                 {
@@ -50,6 +56,11 @@ namespace RavenBot.Core.Ravenfall.Commands
             await this.game[cmd.CorrelationId].ObservePlayerAsync(player);
 
         }
+        private static bool IsTavern(string target)
+        {
+            return Equals(target, "tavern") || Equals(target, "shop") || Equals(target, "shelves");
+        }
+
         private static bool IsIsland(string targetPlayerName)
         {
             return Equals(targetPlayerName, "home")
