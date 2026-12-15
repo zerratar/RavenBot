@@ -49,7 +49,12 @@ namespace RavenBot.Core.Ravenfall.Commands
                 }
                 else if (cmd.Arguments.Contains("start", StringComparison.OrdinalIgnoreCase))
                 {
-                    await this.game[cmd.CorrelationId].RaidStartAsync(player);
+                    // !raid start 50 (or all): one scroll now and the rest one by one (the game's auto use), as the hosted bot
+                    var words = cmd.Arguments.Split(' ', System.StringSplitOptions.RemoveEmptyEntries);
+                    if (words.Length > 1 && words[0].Equals("start", System.StringComparison.OrdinalIgnoreCase))
+                        await this.game[cmd.CorrelationId].AutoUseAsync(player, "raid scroll " + string.Join(" ", words.Skip(1)));
+                    else
+                        await this.game[cmd.CorrelationId].RaidStartAsync(player);
                     return;
                 }
                 else if (cmd.Arguments.Contains("kill boss", StringComparison.OrdinalIgnoreCase))

@@ -62,6 +62,12 @@ namespace RavenBot.Core.Ravenfall.Commands
                     await connection[cmd].AutoJoinRaidAsync(player, arguments.LastOrDefault());
                     return;
                 }
+
+                if (arguments[0].Equals("tower"))
+                {
+                    await connection[cmd].TowerAsync(player, "auto " + (arguments.Length > 1 ? arguments.LastOrDefault() : ""));
+                    return;
+                }
             }
             switch (action)
             {
@@ -72,6 +78,11 @@ namespace RavenBot.Core.Ravenfall.Commands
 
                 case "raid":
                     await this.connection[cmd.CorrelationId].AutoJoinRaidAsync(player, arguments.LastOrDefault());
+                    return;
+
+                // the game keeps it (the tower's own command), as the hosted bot sends it
+                case "tower":
+                    await this.connection[cmd.CorrelationId].TowerAsync(player, ("auto " + (arguments.LastOrDefault() ?? "")).Trim());
                     return;
 
                 case "rest":
