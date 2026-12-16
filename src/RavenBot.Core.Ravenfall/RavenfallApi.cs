@@ -131,7 +131,20 @@ namespace RavenBot.Core.Ravenfall
         public Task BrewAsync(User player, string itemQuery) => SendAsync("brew", player, itemQuery);
         public Task GatherAsync(User player, string itemQuery) => SendAsync("gather", player, itemQuery);
 
-        public Task TravelAsync(User player, string destination) => SendAsync("ferry_travel", player, destination);
+        public Task TravelAsync(User player, string destination) => SendAsync("ferry_travel", player, TravelDestination(destination));
+
+        /// <summary>
+        ///     "to eldara" and "to the tower" mean eldara and tower. The game finds an island by the start of its name, so
+        ///     it took the "to" for Tower (games up to 0.9.8.5).
+        /// </summary>
+        public static string TravelDestination(string destination)
+        {
+            var words = (destination ?? "").Split(' ', System.StringSplitOptions.RemoveEmptyEntries).ToList();
+            if (words.Count > 1 && words[0].Equals("to", System.StringComparison.OrdinalIgnoreCase)) words.RemoveAt(0);
+            if (words.Count > 1 && words[0].Equals("the", System.StringComparison.OrdinalIgnoreCase)) words.RemoveAt(0);
+            return string.Join(" ", words);
+        }
+
         public Task DisembarkFerryAsync(User player) => SendAsync("ferry_leave", player);
         public Task EmbarkFerryAsync(User player) => SendAsync("ferry_enter", player);
 
