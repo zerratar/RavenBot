@@ -43,6 +43,13 @@ namespace RavenBot.Core.Ravenfall.Commands
                 return;
             }
 
+            if (RavenfallApi.TravelDestination(destination).Length == 0)
+            {
+                // "!sail to", without an island
+                await chat.SendReplyAsync(cmd, Localization.TRAVEL_NO_ARG);
+                return;
+            }
+
             await this.game[cmd.CorrelationId].TravelAsync(player, destination);
         }
     }

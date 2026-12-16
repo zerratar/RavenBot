@@ -24,7 +24,7 @@ namespace RavenBot.Core.Ravenfall.Commands
 
             var player = playerProvider.Get(cmd);
             var destination = cmd.Arguments?.ToLower();
-            if (string.IsNullOrEmpty(destination))
+            if (RavenfallApi.TravelDestination(destination).Length == 0)
             {
                 await chat.SendReplyAsync(cmd, Localization.TRAVEL_NO_ARG);
                 return;

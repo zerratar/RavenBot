@@ -1,4 +1,5 @@
 ﻿using RavenBot.Core.Handlers;
+using RavenBot.Core.Ravenfall;
 using ROBot.Core.Chat.Twitch;
 using ROBot.Core.GameServer;
 using System.Collections.Generic;
@@ -41,6 +42,13 @@ namespace ROBot.Core.Chat.Commands
                     if (destination.StartsWith("stop"))
                     {
                         await connection[cmd].DisembarkFerryAsync(player);
+                        return;
+                    }
+
+                    if (RavenfallApi.TravelDestination(destination).Length == 0)
+                    {
+                        // "!sail to", without an island
+                        await chat.SendReplyAsync(cmd, Localization.TRAVEL_NO_ARG);
                         return;
                     }
 

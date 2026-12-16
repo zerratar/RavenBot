@@ -135,13 +135,15 @@ namespace RavenBot.Core.Ravenfall
 
         /// <summary>
         ///     "to eldara" and "to the tower" mean eldara and tower. The game finds an island by the start of its name, so
-        ///     it took the "to" for Tower (games up to 0.9.8.5).
+        ///     it took the "to" for Tower (games up to 0.9.8.5). "home island" is home: the game reads a second word as a
+        ///     player to send. Empty when no island was named ("!sail to").
         /// </summary>
         public static string TravelDestination(string destination)
         {
             var words = (destination ?? "").Split(' ', System.StringSplitOptions.RemoveEmptyEntries).ToList();
-            if (words.Count > 1 && words[0].Equals("to", System.StringComparison.OrdinalIgnoreCase)) words.RemoveAt(0);
-            if (words.Count > 1 && words[0].Equals("the", System.StringComparison.OrdinalIgnoreCase)) words.RemoveAt(0);
+            if (words.Count > 0 && words[0].Equals("to", System.StringComparison.OrdinalIgnoreCase)) words.RemoveAt(0);
+            if (words.Count > 0 && words[0].Equals("the", System.StringComparison.OrdinalIgnoreCase)) words.RemoveAt(0);
+            if (words.Count > 1 && words[1].Equals("island", System.StringComparison.OrdinalIgnoreCase)) words.RemoveAt(1);
             return string.Join(" ", words);
         }
 

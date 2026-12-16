@@ -30,7 +30,7 @@ namespace ROBot.Core.Chat.Commands
                 if (connection != null)
                 {
                     var destination = cmd.Arguments?.ToLower();
-                    if (string.IsNullOrEmpty(destination))
+                    if (RavenfallApi.TravelDestination(destination).Length == 0)
                     {
                         await chat.SendReplyAsync(cmd, Localization.TRAVEL_NO_ARG);
                         return;
