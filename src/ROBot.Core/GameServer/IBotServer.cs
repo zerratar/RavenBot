@@ -9,6 +9,8 @@ namespace ROBot.Core.GameServer
         void Start();
         IReadOnlyList<IRavenfallConnection> AllConnections();
         IGameSession GetSession(ICommandChannel session);
+        /// <summary>The game session of a streamer's Ravenfall account, without touching the session's channel.</summary>
+        IGameSession GetSessionByUserId(Guid ravenfallUserId);
         void OnClientDisconnected(IRavenfallConnection connection);
         IRavenfallConnection GetConnection(IGameSession ravenfallGameSession);
         IRavenfallConnection GetConnectionByUserId(Guid ravenfallUserId);

@@ -81,6 +81,7 @@ namespace ROBot
 
             ioc.RegisterShared<ITwitchPubSubManager, TwitchPubSubManager>();
 
+            ioc.RegisterShared<ROBot.Core.Chat.Kick.IKickCommandClient, ROBot.Core.Chat.Kick.KickCommandClient>();
             ioc.RegisterShared<IDiscordCommandController, DiscordCommandController>();
             ioc.RegisterShared<IDiscordCommandClient, DiscordCommandClient>();
 

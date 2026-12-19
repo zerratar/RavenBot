@@ -30,6 +30,8 @@ namespace ROBot
 
         private readonly IDiscordCommandClient discord;
         private readonly ITwitchCommandClient twitch;
+        private readonly ROBot.Core.Chat.Kick.IKickCommandClient kick;
+        private readonly IUserSettingsManager userSettings;
 
         private ITimeoutHandle timeoutHandle;
         private bool disposed;
@@ -52,8 +54,13 @@ namespace ROBot
             ITwitchCommandClient twitch,
             IDiscordCommandClient discord,
             IBotStats botStats,
-            IUserProvider userProvider)
+            IUserProvider userProvider,
+            ROBot.Core.Chat.Kick.IKickCommandClient kick,
+            IUserSettingsManager userSettings)
         {
+            // made here so it listens for game messages from the start (Kick chat comes in through RavenNest)
+            this.kick = kick;
+            this.userSettings = userSettings;
             this.logger = logger;
             this.kernel = kernel;
             this.sessionManager = sessionManager;
@@ -415,16 +422,31 @@ namespace ROBot
                 return;
             }
 
-            if (!twitch.InChannel(e.Session.Name))
+            if (!twitch.InChannel(e.Session.Name) && StreamsOnTwitch(e.Session))
             {
                 await twitch.JoinChannelAsync(e.Session.Name);
+            }
+        }
+
+        // A streamer with only a Kick login has no Twitch channel: their session name is their account name, which may be
+        // somebody else's channel on Twitch. Unknown settings count as Twitch, as before.
+        private bool StreamsOnTwitch(IGameSession session)
+        {
+            try
+            {
+                var s = userSettings.Get(session.RavenfallUserId);
+                return s == null || !string.IsNullOrEmpty(s.TwitchUserId) || string.IsNullOrEmpty(s.KickUserId);
+            }
+            catch
+            {
+                return true;
             }
         }
 
         private void OnSessionStarted(object sender, IGameSession session)
         {
             //logger.LogDebug("[RVNFLL] Game Session Started (Name: " + session.Name + ")");
-            twitch.JoinChannelAsync(session.Name);
+            if (StreamsOnTwitch(session)) twitch.JoinChannelAsync(session.Name);
             botStats.LastSessionStarted = DateTime.UtcNow;
             discord.EnsureSessionChannel(session);
         }

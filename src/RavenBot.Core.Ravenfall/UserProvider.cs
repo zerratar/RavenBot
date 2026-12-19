@@ -122,7 +122,9 @@ namespace RavenBot.Core.Ravenfall
                 if (string.IsNullOrEmpty(identifier?.Trim()))
                     identifier = "1";
 
-                var user = users.FirstOrDefault(x => x.Username == sender.Username || x.PlatformId == sender.UserId && x.Identifier == identifier);
+                // the same name on Twitch and Kick can be two people: a name only matches on the same platform
+                var user = users.FirstOrDefault(x => SamePlatform(x, sender.Platform) &&
+                    (x.Username == sender.Username || x.PlatformId == sender.UserId && x.Identifier == identifier));
                 if (user == null)
                 {
                     user = new User();
@@ -146,6 +148,10 @@ namespace RavenBot.Core.Ravenfall
                 return user;
             }
         }
+
+        private static bool SamePlatform(User user, string platform) =>
+            string.IsNullOrEmpty(user.Platform) || user.Platform == "unknown" || string.IsNullOrEmpty(platform) ||
+            string.Equals(user.Platform, platform, StringComparison.OrdinalIgnoreCase);
 
         public User Get(string userId, string username, string platform)
         {

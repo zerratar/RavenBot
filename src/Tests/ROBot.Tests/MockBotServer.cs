@@ -42,6 +42,11 @@ namespace ROBot.Tests
             throw new NotImplementedException();
         }
 
+        public IGameSession GetSessionByUserId(Guid ravenfallUserId)
+        {
+            return null;
+        }
+
         public void OnClientDisconnected(IRavenfallConnection connection)
         {
         }

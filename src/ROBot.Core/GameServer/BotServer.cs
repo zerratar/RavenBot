@@ -558,6 +558,11 @@ namespace ROBot.Core.GameServer
             this.state = ServerState.Disposed;
         }
 
+        public IGameSession GetSessionByUserId(Guid ravenfallUserId)
+        {
+            return ravenfallUserId == Guid.Empty ? null : sessionManager.GetByUserId(ravenfallUserId);
+        }
+
         public IGameSession GetSession(ICommandChannel channel)
         {
             var s = sessionManager.GetByChannelId(channel.Id);
