@@ -1,6 +1,7 @@
 ﻿using RavenBot.Core;
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Sockets;
 using System.Threading;
@@ -25,7 +26,26 @@ namespace Shinobytes.Network
 
         private bool disposed;
 
-        public event EventHandler<DataPacket> DataReceived;
+        // the read thread starts in the constructor, before anybody can subscribe; a sender that writes and closes at
+        // once (RavenNest does, one connection per message) could land its data in that gap and it was dropped.
+        // Data that arrives with no subscriber is held and handed to the first one.
+        private readonly object receiveSync = new object();
+        private readonly Queue<DataPacket> unclaimed = new Queue<DataPacket>();
+        private EventHandler<DataPacket> dataReceived;
+
+        public event EventHandler<DataPacket> DataReceived
+        {
+            add
+            {
+                lock (receiveSync)
+                {
+                    dataReceived += value;
+                    while (unclaimed.Count > 0) value?.Invoke(this, unclaimed.Dequeue());
+                }
+            }
+            remove { lock (receiveSync) dataReceived -= value; }
+        }
+
         public event EventHandler Disconnected;
 
         public Guid Id { get; } = Guid.NewGuid();
@@ -115,9 +135,17 @@ namespace Shinobytes.Network
 
         private void OnDataReceived(DataPacket dataPacket)
         {
-            if (DataReceived != null)
+            lock (receiveSync)
             {
-                DataReceived.Invoke(this, dataPacket);
+                if (dataReceived == null)
+                {
+                    // the read buffer is reused, so keep a copy
+                    var copy = new byte[dataPacket.Length];
+                    Array.Copy(dataPacket.Buffer, dataPacket.Offset, copy, 0, dataPacket.Length);
+                    if (unclaimed.Count < 64) unclaimed.Enqueue(new DataPacket(copy, 0, copy.Length));
+                    return;
+                }
+                dataReceived.Invoke(this, dataPacket);
             }
         }
 
