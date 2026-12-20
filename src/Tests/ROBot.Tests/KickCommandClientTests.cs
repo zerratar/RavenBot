@@ -115,6 +115,22 @@ namespace ROBot.Tests
             Assert.AreEqual("KickViewer", cmd.Sender.DisplayName);
         }
 
+        // the game warned "Not in your chat" with a Twitch icon for a streamer on Kick only (XTERMY, his Twitch suspended):
+        // a Kick token for a running game now counts as being in chat, kept apart from the Twitch state
+        [TestMethod]
+        public async Task KickChatIsKeptAsItsOwnChannelState()
+        {
+            RavenBot.Core.Chat.Twitch.ChannelStates.Set(new RavenBot.Core.Chat.Twitch.ChannelStateChangedEvent("twitch", "zerratar", false, null));
+            var start = Msg(null);
+            await kick.HandleAsync(start);
+
+            Assert.IsTrue(RavenBot.Core.Chat.Twitch.ChannelStates.TryGet("kick", "zerratar", out var k));
+            Assert.IsTrue(k.InChannel);
+            Assert.IsTrue(RavenBot.Core.Chat.Twitch.ChannelStates.TryGet("zerratar", out var t));
+            Assert.IsFalse(t.InChannel);
+            Assert.AreEqual("twitch", t.Platform);
+        }
+
         [TestMethod]
         public async Task UnknownCommandsAndOtherSessionsAreIgnored()
         {

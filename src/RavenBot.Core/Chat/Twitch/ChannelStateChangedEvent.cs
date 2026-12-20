@@ -24,18 +24,23 @@ namespace RavenBot.Core.Chat.Twitch
     /// </summary>
     public static class ChannelStates
     {
+        // one state per platform and channel: Twitch and Kick are told to the game apart (December 2026)
         private static readonly ConcurrentDictionary<string, ChannelStateChangedEvent> states = new ConcurrentDictionary<string, ChannelStateChangedEvent>();
+
+        private static string Key(string platform, string channel) => (platform ?? "twitch").ToLowerInvariant() + ":" + channel.ToLowerInvariant();
 
         public static void Set(ChannelStateChangedEvent state)
         {
             if (state?.ChannelName == null) return;
-            states[state.ChannelName.ToLowerInvariant()] = state;
+            states[Key(state.Platform, state.ChannelName)] = state;
         }
 
-        public static bool TryGet(string channel, out ChannelStateChangedEvent state)
+        public static bool TryGet(string channel, out ChannelStateChangedEvent state) => TryGet("twitch", channel, out state);
+
+        public static bool TryGet(string platform, string channel, out ChannelStateChangedEvent state)
         {
             state = null;
-            return channel != null && states.TryGetValue(channel.ToLowerInvariant(), out state);
+            return channel != null && states.TryGetValue(Key(platform, channel), out state);
         }
     }
 

@@ -313,9 +313,15 @@ namespace ROBot.Core.GameServer
                     return;
                 }
 
-                if (ChannelStates.TryGet(info.Owner.Username, out var evt))
+                if (ChannelStates.TryGet("twitch", info.Owner.Username, out var evt))
                 {
                     this.Api.SendChannelStateAsync(evt.Platform, evt.ChannelName, evt.InChannel, evt.Message);
+                }
+
+                // Kick last: an older game keeps one state for all chat, and Kick chat working is the one that counts
+                if (ChannelStates.TryGet("kick", info.Owner.Username, out var kick) && kick.InChannel)
+                {
+                    this.Api.SendChannelStateAsync(kick.Platform, kick.ChannelName, kick.InChannel, kick.Message);
                 }
             }
             catch (Exception exc)

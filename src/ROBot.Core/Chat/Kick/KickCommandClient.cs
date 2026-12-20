@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json.Linq;
+using RavenBot.Core.Chat.Twitch;
 using RavenBot.Core.Handlers;
 using RavenBot.Core.Ravenfall;
 using RavenBot.Core.Ravenfall.Models;
@@ -80,11 +81,14 @@ namespace ROBot.Core.Chat.Kick
             state.TokenRefused = false;
             state.LastChat = DateTime.UtcNow;
 
+            var session = game.GetSessionByUserId(msg.StreamerUserId);
+
+            // the game shows "Not in your chat" until it hears that some chat reaches it; Kick chat does now
+            if (session != null) await AnnounceKickChatAsync(session, state);
+
             // no text: RavenNest only brings the token (a game started with Kick chat on), so game messages reach Kick
             // before anybody there has typed
             if (string.IsNullOrWhiteSpace(msg.Content)) return;
-
-            var session = game.GetSessionByUserId(msg.StreamerUserId);
             if (session == null) return;
 
             try
@@ -273,8 +277,28 @@ namespace ROBot.Core.Chat.Kick
 
         private readonly record struct Outgoing(string Content, string ReplyTo);
 
+        private async Task AnnounceKickChatAsync(IGameSession session, KickChannelState state)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(session.Name)) return;
+                var kickState = new ChannelStateChangedEvent("kick", session.Name, true, null);
+                ChannelStates.Set(kickState); // a game that connects later is told too (RavenfallConnection)
+
+                var connection = game.GetConnection(session);
+                if (connection == null || ReferenceEquals(state.AnnouncedTo, connection)) return;
+                state.AnnouncedTo = connection;
+                await connection.Api.SendChannelStateAsync("kick", session.Name, true, null);
+            }
+            catch (Exception exc)
+            {
+                logger.LogError("[KICK] Could not tell the game Kick chat is on (Session: " + session?.Name + "): " + exc.Message);
+            }
+        }
+
         private class KickChannelState
         {
+            public object AnnouncedTo;
             public KickChannelState(Guid userId) { UserId = userId; }
             public Guid UserId { get; }
             public string Token;
