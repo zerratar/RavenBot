@@ -7,7 +7,7 @@ namespace ROBot.Core.Chat.Kick
     /// <summary>A command typed in a streamer's Kick chat, as RavenNest relays it from Kick's webhook.</summary>
     public class KickCommand : ICommand
     {
-        public KickCommand(KickChatMessage msg, string sessionName, bool isGameAdmin, bool isGameModerator)
+        public KickCommand(KickChatMessage msg, string sessionName, bool isGameAdmin, bool isGameModerator, string ravenfallName = null)
         {
             var text = (msg.Content ?? "").Trim();
             if (text.StartsWith("!")) text = text.Substring(1);
@@ -15,7 +15,7 @@ namespace ROBot.Core.Chat.Kick
             Command = parts.Length > 0 ? parts[0].ToLowerInvariant() : string.Empty;
             Arguments = parts.Length > 1 ? string.Join(" ", parts.Skip(1)) : string.Empty;
             Channel = new KickChannel(sessionName);
-            Sender = new KickSender(msg, isGameAdmin, isGameModerator);
+            Sender = new KickSender(msg, isGameAdmin, isGameModerator, ravenfallName);
             CorrelationId = msg.MessageId;
             Mention = msg.SenderDisplayName;
         }
@@ -29,10 +29,13 @@ namespace ROBot.Core.Chat.Kick
 
         public class KickSender : ICommandSender
         {
-            public KickSender(KickChatMessage msg, bool isGameAdmin, bool isGameModerator)
+            public KickSender(KickChatMessage msg, bool isGameAdmin, bool isGameModerator, string ravenfallName = null)
             {
                 UserId = msg.SenderId;
-                Username = msg.SenderName;
+                // a Kick login linked to an account goes by the account's name: the game finds a character by platform id
+                // or name, and one already in the game under Twitch (the streamer's own, or a viewer on both) has neither
+                // the Kick id nor the Kick name, so !leave and the rest said "not playing" while !join said "already playing"
+                Username = string.IsNullOrWhiteSpace(ravenfallName) ? msg.SenderName : ravenfallName.Trim().ToLowerInvariant();
                 DisplayName = string.IsNullOrEmpty(msg.SenderDisplayName) ? msg.SenderName : msg.SenderDisplayName;
                 ColorHex = string.IsNullOrEmpty(msg.Color) ? "#53FC18" : msg.Color;
                 IsBroadcaster = msg.IsBroadcaster;

@@ -30,6 +30,7 @@ namespace ROBot.Tests
         private FakeController controller;
         private RecordingKickClient kick;
         private MessageBus bus;
+        private UserSettingsManager settings;
 
         [TestInitialize]
         public void Setup()
@@ -40,7 +41,8 @@ namespace ROBot.Tests
             bus = new MessageBus();
             var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "kick-test-settings-" + Guid.NewGuid().ToString("N"));
             System.IO.Directory.CreateDirectory(dir);
-            kick = new RecordingKickClient(server, bus, new UserSettingsManager(dir), controller);
+            settings = new UserSettingsManager(dir);
+            kick = new RecordingKickClient(server, bus, settings, controller);
         }
 
         private static KickChatMessage Msg(string content, string flags = "", string id = null, string token = "tok-1") => new KickChatMessage
@@ -92,6 +94,25 @@ namespace ROBot.Tests
             Assert.AreEqual("tok-1", sent[0].Token);
             Assert.AreEqual("joined: join 2", sent[0].Content);
             Assert.AreEqual(id, sent[0].ReplyTo);
+        }
+
+        // XTERMY's own character was in his game under Twitch (xtermy81): from Kick, !join said "already playing" (the
+        // server knows the link) and !leave said "not playing" (the game looked for the Kick id and the Kick name)
+        [TestMethod]
+        public async Task LinkedKickLoginGoesByTheAccountName()
+        {
+            var account = Guid.NewGuid();
+            settings.Set(account, "ravenfall_id", account.ToString());
+            settings.Set(account, "ravenfall_name", "XTermy81");
+            settings.Set(account, "kick_id", "555001");
+
+            await kick.HandleAsync(Msg("!join"));
+            Assert.AreEqual(1, controller.Handled.Count);
+            var cmd = controller.Handled[0];
+            Assert.AreEqual("xtermy81", cmd.Sender.Username);
+            Assert.AreEqual("kick", cmd.Sender.Platform);
+            Assert.AreEqual("555001", cmd.Sender.UserId);
+            Assert.AreEqual("KickViewer", cmd.Sender.DisplayName);
         }
 
         [TestMethod]

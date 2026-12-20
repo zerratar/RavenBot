@@ -103,7 +103,8 @@ namespace ROBot.Core.Chat.Kick
                 }
 
                 var settings = settingsManager.Get(msg.SenderId, "kick");
-                var cmd = new KickCommand(msg, session.Name, settings?.IsAdministrator ?? false, settings?.IsModerator ?? false);
+                var ravenfallName = settings != null && settings.HasValues ? settings.RavenfallUserName : null;
+                var cmd = new KickCommand(msg, session.Name, settings?.IsAdministrator ?? false, settings?.IsModerator ?? false, ravenfallName);
                 if (string.IsNullOrEmpty(cmd.Command)) return;
 
                 var handler = commands.GetHandler(cmd.Command);
