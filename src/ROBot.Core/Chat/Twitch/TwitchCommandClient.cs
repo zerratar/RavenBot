@@ -71,6 +71,15 @@ namespace ROBot.Core.Chat.Twitch
         private int reportedDropped;
         private DateTime droppedReportedAt;
 
+        // A reconnect can leave the client "connected" on a line where nothing comes back: every join times out and is
+        // tried again for good (2026-12-21, deaf on Twitch for 7 hours). When joins keep failing and nothing at all has
+        // come from Twitch for a while, the client is made again from scratch.
+        private static readonly TimeSpan DeafAfter = TimeSpan.FromMinutes(3);
+        private const int DeafJoinFailures = 10;
+        private DateTime lastHeardFromTwitch = DateTime.UtcNow;
+        private int joinFailuresSinceHeard;
+        private int restartingDeafClient;
+
         public TwitchCommandClient(
             ILogger logger,
             IKernel kernel,
@@ -197,6 +206,7 @@ namespace ROBot.Core.Chat.Twitch
 
         private async Task OnConnectedAsync(object sender, OnConnectedArgs e)
         {
+            HeardFromTwitch();
             logger.LogDebug("[TWITCH] Connected");
             isConnectedToTwitch = true;
             hasConnectionError = false;
@@ -260,6 +270,10 @@ namespace ROBot.Core.Chat.Twitch
             if (client != null)
             {
                 Unsubscribe();
+                // and close its line, a dead one would stay open otherwise
+                var old = client;
+                try { if (old.IsConnected) await Task.WhenAny(old.DisconnectAsync(), Task.Delay(5000)); } catch { }
+                isConnectedToTwitch = false;
             }
 
             try
@@ -678,6 +692,7 @@ namespace ROBot.Core.Chat.Twitch
 
         private async Task OnMessageReceivedAsync(object sender, OnMessageReceivedArgs e)
         {
+            HeardFromTwitch();
             if (await commandHandler.HandleAsync(game, this, e.ChatMessage))
             {
                 stats.AddMsgRFCmdReceivedCount();
@@ -776,6 +791,7 @@ namespace ROBot.Core.Chat.Twitch
 
         private async Task OnUserStateChangedAsync(object sender, OnUserStateChangedArgs e)
         {
+            HeardFromTwitch();
             // moderator, VIP or broadcaster in that channel: Twitch allows the bot 100 messages per 30 s there, not 20
             var state = e.UserState;
             if (state == null || string.IsNullOrEmpty(state.Channel)) return;
@@ -818,8 +834,47 @@ namespace ROBot.Core.Chat.Twitch
                 logger.LogWarning("[TWITCH] Failed To Get Join Confirmation (Channel: " + e.Exception.Channel + " Error: " + err + ")");
             }
 
+            if (await RestartIfDeafAsync())
+                return; // the new client joins every channel again
+
             await Task.Delay(1000);
             JoinChannelAsync(e.Exception.Channel);
+        }
+
+        private void HeardFromTwitch()
+        {
+            lastHeardFromTwitch = DateTime.UtcNow;
+            joinFailuresSinceHeard = 0;
+        }
+
+        /// <summary>Makes a new client when joins keep failing and Twitch has sent nothing for a while: the line is dead
+        /// even though the client says it is connected.</summary>
+        private async Task<bool> RestartIfDeafAsync()
+        {
+            var failures = System.Threading.Interlocked.Increment(ref joinFailuresSinceHeard);
+            var silent = DateTime.UtcNow - lastHeardFromTwitch;
+            if (failures < DeafJoinFailures || silent < DeafAfter || !allowReconnection)
+                return false;
+
+            if (System.Threading.Interlocked.Exchange(ref restartingDeafClient, 1) == 1)
+                return true;
+
+            try
+            {
+                logger.LogError("[TWITCH] Nothing heard from Twitch for " + (int)silent.TotalSeconds + " s and " + failures + " joins failed in a row, starting a new client.");
+                HeardFromTwitch(); // gives the new client its own few minutes
+                currentlyJoiningChannels.Clear();
+                await StartAsync();
+            }
+            catch (Exception exc)
+            {
+                logger.LogError("[TWITCH] Could not start a new client: " + exc);
+            }
+            finally
+            {
+                System.Threading.Interlocked.Exchange(ref restartingDeafClient, 0);
+            }
+            return true;
         }
 
         private async Task OnRaidNotificationAsync(object sender, OnRaidNotificationArgs e)
@@ -863,6 +918,7 @@ namespace ROBot.Core.Chat.Twitch
 
         private async Task OnJoinedChannelAsync(object sender, OnJoinedChannelArgs e)
         {
+            HeardFromTwitch();
             var joined = new ChannelStateChangedEvent("twitch", e.Channel, true, null);
             ChannelStates.Set(joined);
             this.messageBus.Send(nameof(ChannelStateChangedEvent), joined);
