@@ -449,6 +449,38 @@ namespace ROBot
             if (StreamsOnTwitch(session)) twitch.JoinChannelAsync(session.Name);
             botStats.LastSessionStarted = DateTime.UtcNow;
             discord.EnsureSessionChannel(session);
+            _ = AskForKickChatAsync(session.RavenfallUserId);
+        }
+
+        /// <summary>
+        /// Asks RavenNest for the streamer's Kick login. It is only kept in memory, so after a restart of the bot (every
+        /// 12 hours) the games came back but Kick chat got nothing until somebody typed there.
+        /// </summary>
+        private async Task AskForKickChatAsync(Guid userId)
+        {
+            if (userId == Guid.Empty) return;
+            // a server that is just coming up itself (a deploy) gets a second and a third chance
+            for (var attempt = 1; attempt <= 3; ++attempt)
+            {
+                try
+                {
+                    var data = new StringContent(JsonConvert.SerializeObject(new { UserId = userId }), System.Text.Encoding.UTF8, "application/json");
+#if DEBUG
+                    using (var response = await httpClient.PostAsync("https://localhost:5001/api/robot/kick-session", data))
+#else
+                    using (var response = await httpClient.PostAsync("https://localhost/api/robot/kick-session", data))
+#endif
+                    {
+                        response.EnsureSuccessStatusCode();
+                        return;
+                    }
+                }
+                catch (Exception exc)
+                {
+                    if (attempt == 3) logger.LogWarning("[KICK] Could not ask RavenNest for the Kick login of " + userId + ": " + exc.Message);
+                }
+                await Task.Delay(TimeSpan.FromSeconds(20 * attempt));
+            }
         }
 
         private void OnSessionEnded(object sender, IGameSession session)
