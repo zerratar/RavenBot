@@ -57,9 +57,23 @@ namespace Shinobytes.Core
             return (TInterface)Resolve(typeof(TInterface));
         }
 
+        // One thread builds at a time, or two build their own copy of a shared service. The admin API takes packets while
+        // the bot is still starting: a Kick message in that minute (2026-12-22) gave the Kick client its own game server
+        // without a single session, and every Kick command was dropped until the next restart.
+        private readonly object resolveMutex = new object();
+
         public object Resolve(Type t)
         {
-            return ResolveType(t, 0);
+            // already built: no waiting
+            if (typeLookup.TryGetValue(t, out var lookup) && lookup.Shared && instances.TryGetValue(t, out var existing))
+            {
+                return existing;
+            }
+
+            lock (resolveMutex)
+            {
+                return ResolveType(t, 0);
+            }
         }
 
         private object ResolveType(Type t, int depth)

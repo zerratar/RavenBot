@@ -89,7 +89,14 @@ namespace ROBot.Core.Chat.Kick
             // no text: RavenNest only brings the token (a game started with Kick chat on), so game messages reach Kick
             // before anybody there has typed
             if (string.IsNullOrWhiteSpace(msg.Content)) return;
-            if (session == null) return;
+            if (session == null)
+            {
+                // the server only passes chat on while the streamer's game runs, so this should be rare: a game that has
+                // not reached the bot (a local bot, or just after a restart)
+                if (msg.Content.TrimStart().StartsWith("!"))
+                    logger.LogWarning("[KICK] Command dropped, no game session here for " + msg.StreamerUserId + " (From: " + msg.SenderName + ")");
+                return;
+            }
 
             try
             {
