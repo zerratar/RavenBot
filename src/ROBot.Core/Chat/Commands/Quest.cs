@@ -28,7 +28,7 @@ namespace ROBot.Core.Chat.Commands
                 "title lists your titles or wears one, achievements shows your medals.",
                 "list", "accept", "chains", "begin", "deliver", "answer", "abandon", "village", "give", "vote", "stream", "title", "achievements").NotRequired(),
             ChatCommandInput.Create("value",
-                "accept: 1, 2 or 3 for one of today's offers, weekly for the weekly quest or seasonal for the event quest (a chain's name begins that chain). " +
+                "accept: 1, 2 or 3 for one of today's offers, weekly for the weekly quest, seasonal for the event quest or all for everything open today (a chain's name begins that chain). " +
                 "begin: the chain's name or its key in !quest chains. " +
                 "chains: a page number when there are more than fit one message (!quest chains 2). " +
                 "answer and vote: the number of your choice. " +

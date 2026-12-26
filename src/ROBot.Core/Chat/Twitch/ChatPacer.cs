@@ -11,6 +11,10 @@ namespace ROBot.Core.Chat.Twitch
     /// channel together at 20 and dropped whatever did not fit, without a word, so busy streams lost item drop messages
     /// all the time. This keeps messages waiting per channel instead, joins announcements into one message when they pile
     /// up, takes the channels in turn, and lets old messages go only when they are no use any more.
+    /// What somebody asked for goes first, in its channel and over all channels: the announcements of a few busy streams
+    /// where the bot is a moderator (they have room for 100) used to fill the 20 all day, and a channel where it is not one
+    /// waited some ten seconds for every answer or never got it (FormDrop96, 2026-12-26). So announcements leave some of
+    /// the 20 free, and where the bot is a moderator they wait a little and go joined while the account is busy.
     /// </summary>
     public sealed class ChatPacer
     {
@@ -20,6 +24,8 @@ namespace ROBot.Core.Chat.Twitch
             public string Text;
             /// <summary>The message a reply is threaded to; replies are never joined.</summary>
             public string ReplyTo;
+            /// <summary>An answer to somebody (threaded or by name): goes before announcements and is never joined.</summary>
+            public bool Personal;
             public DateTime Queued;
         }
 
@@ -36,12 +42,25 @@ namespace ROBot.Core.Chat.Twitch
         public const int JoinBacklog = 5;
         public static readonly TimeSpan JoinAfter = TimeSpan.FromSeconds(5);
 
+        /// <summary>Announcements leave the rest of <see cref="NormalLimit"/> to answers.</summary>
+        public const int AnnouncementLimit = 14;
+        /// <summary>
+        /// With this many sent in the window, announcements where the bot is a moderator wait up to <see cref="Hold"/> (and
+        /// then go as one message): every message there takes a place from the channels where it is not.
+        /// </summary>
+        public const int BusyAt = 10;
+        public static readonly TimeSpan Hold = TimeSpan.FromSeconds(12);
+        /// <summary>Holding back is for the channels where the bot is no moderator: only while one of them is in use.</summary>
+        public static readonly TimeSpan OthersInUse = TimeSpan.FromMinutes(10);
+
         private readonly object sync = new object();
         private readonly Dictionary<string, LinkedList<Outgoing>> queues = new Dictionary<string, LinkedList<Outgoing>>();
         private readonly List<string> turns = new List<string>();
         private readonly Queue<DateTime> sent = new Queue<DateTime>();
         private readonly Dictionary<string, DateTime> lastInChannel = new Dictionary<string, DateTime>();
         private readonly Dictionary<string, DateTime> pausedUntil = new Dictionary<string, DateTime>();
+        private readonly Dictionary<string, Dictionary<string, DateTime>> said = new Dictionary<string, Dictionary<string, DateTime>>();
+        private DateTime othersUsed = DateTime.MinValue;
         private readonly HashSet<string> privileged = new HashSet<string>();
         private readonly Func<DateTime> clock;
         private readonly TimeSpan maxAge;
@@ -51,6 +70,9 @@ namespace ROBot.Core.Chat.Twitch
 
         /// <summary>Messages let go because they waited too long or too many waited; for the logs.</summary>
         public int Dropped { get; private set; }
+
+        /// <summary>Announcements left out because the same line was just said there; Twitch drops such a repeat itself.</summary>
+        public int Repeats { get; private set; }
 
         /// <param name="maxAge">How long a message may wait; an item drop a few minutes late only confuses chat.</param>
         /// <param name="maxPerChannel">Messages kept waiting per channel; beyond that the oldest go.</param>
@@ -68,24 +90,58 @@ namespace ROBot.Core.Chat.Twitch
             get { lock (sync) return queues.Values.Sum(q => q.Count); }
         }
 
-        public void Enqueue(string channel, string text, string replyTo = null)
+        public void Enqueue(string channel, string text, string replyTo = null, bool personal = false)
         {
             if (string.IsNullOrWhiteSpace(channel) || string.IsNullOrWhiteSpace(text)) return;
             channel = channel.ToLowerInvariant();
+            text = text.Trim();
+            personal |= replyTo != null;
             lock (sync)
             {
+                var now = clock();
+                if (!privileged.Contains(channel)) othersUsed = now;
                 if (!queues.TryGetValue(channel, out var queue))
                 {
                     queues[channel] = queue = new LinkedList<Outgoing>();
                     turns.Add(channel);
                 }
-                queue.AddLast(new Outgoing { Channel = channel, Text = text.Trim(), ReplyTo = replyTo, Queued = clock() });
+                if (!personal && verifiedLimit == 0 && !privileged.Contains(channel) && JustSaid(channel, queue, text, now))
+                {
+                    Repeats++;
+                    return;
+                }
+
+                var message = new Outgoing { Channel = channel, Text = text, ReplyTo = replyTo, Personal = personal, Queued = now };
+                // answers before the announcements, in their own order
+                var before = personal ? FirstAnnouncement(queue) : null;
+                if (before != null) queue.AddBefore(before, message);
+                else queue.AddLast(message);
                 while (queue.Count > maxPerChannel)
                 {
-                    queue.RemoveFirst();
+                    queue.Remove(FirstAnnouncement(queue) ?? queue.First);
                     Dropped++;
                 }
             }
+        }
+
+        private static LinkedListNode<Outgoing> FirstAnnouncement(LinkedList<Outgoing> queue)
+        {
+            var node = queue.First;
+            while (node != null && node.Value.Personal) node = node.Next;
+            return node;
+        }
+
+        private bool JustSaid(string channel, LinkedList<Outgoing> queue, string text, DateTime now)
+        {
+            if (queue.Any(m => !m.Personal && m.Text == text)) return true;
+            return said.TryGetValue(channel, out var lines) && lines.TryGetValue(text, out var at) && now - at < Window;
+        }
+
+        private void Remember(string channel, string text, DateTime now)
+        {
+            if (!said.TryGetValue(channel, out var lines)) said[channel] = lines = new Dictionary<string, DateTime>();
+            foreach (var old in lines.Where(x => now - x.Value >= Window).Select(x => x.Key).ToList()) lines.Remove(old);
+            lines[text] = now;
         }
 
         /// <summary>From the USERSTATE Twitch sends on joining and after each message: moderator, VIP or broadcaster there.</summary>
@@ -118,8 +174,8 @@ namespace ROBot.Core.Chat.Twitch
         }
 
         /// <summary>
-        /// The next message that may go now, if any: the channels in turn, the first one whose message the budget allows.
-        /// Announcements waiting behind it in the same channel are joined to it while they fit in one message. Counted as
+        /// The next message that may go now, if any: answers first, then announcements, each with the channels in turn and
+        /// the first one whose message the budget allows. Announcements waiting behind it in the same channel are joined to it while they fit in one message. Counted as
         /// sent when taken.
         /// </summary>
         public bool TryTake(out Outgoing message)
@@ -130,48 +186,70 @@ namespace ROBot.Core.Chat.Twitch
                 var now = clock();
                 while (sent.Count > 0 && now - sent.Peek() >= Window) sent.Dequeue();
 
-                for (var i = 0; i < turns.Count; i++)
+                foreach (var channel in turns)
                 {
-                    var index = (turn + i) % turns.Count;
-                    var channel = turns[index];
                     var queue = queues[channel];
-                    while (queue.Count > 0 && now - queue.First.Value.Queued > maxAge)
+                    for (var node = queue.First; node != null;)
                     {
-                        queue.RemoveFirst();
-                        Dropped++;
-                    }
-                    if (queue.Count == 0 || !MayGo(channel, now)) continue;
-
-                    message = queue.First.Value;
-                    var backlog = queue.Count >= JoinBacklog || now - message.Queued >= JoinAfter;
-                    queue.RemoveFirst();
-                    if (message.ReplyTo == null && backlog)
-                    {
-                        var joined = message.Text;
-                        while (queue.Count > 0 && queue.First.Value.ReplyTo == null && joined.Length + 1 + queue.First.Value.Text.Length <= MaxLength)
+                        var next = node.Next;
+                        if (now - node.Value.Queued > maxAge)
                         {
-                            joined += " " + queue.First.Value.Text;
-                            queue.RemoveFirst();
+                            queue.Remove(node);
+                            Dropped++;
                         }
-                        message = new Outgoing { Channel = channel, Text = joined, Queued = message.Queued };
+                        node = next;
                     }
-
-                    sent.Enqueue(now);
-                    lastInChannel[channel] = now;
-                    turn = (index + 1) % turns.Count;
-                    return true;
                 }
-                return false;
+
+                return TryTake(true, now, out message) || TryTake(false, now, out message);
             }
         }
 
-        private bool MayGo(string channel, DateTime now)
+        private bool TryTake(bool personal, DateTime now, out Outgoing message)
+        {
+            message = null;
+            for (var i = 0; i < turns.Count; i++)
+            {
+                var index = (turn + i) % turns.Count;
+                var channel = turns[index];
+                var queue = queues[channel];
+                if (queue.Count == 0 || queue.First.Value.Personal != personal || !MayGo(channel, queue.First.Value, now)) continue;
+
+                message = queue.First.Value;
+                var backlog = queue.Count >= JoinBacklog || now - message.Queued >= JoinAfter;
+                queue.RemoveFirst();
+                if (!personal) Remember(channel, message.Text, now);
+                if (!personal && backlog)
+                {
+                    var joined = message.Text;
+                    while (queue.Count > 0 && !queue.First.Value.Personal && joined.Length + 1 + queue.First.Value.Text.Length <= MaxLength)
+                    {
+                        joined += " " + queue.First.Value.Text;
+                        Remember(channel, queue.First.Value.Text, now);
+                        queue.RemoveFirst();
+                    }
+                    message = new Outgoing { Channel = channel, Text = joined, Queued = message.Queued };
+                }
+
+                sent.Enqueue(now);
+                lastInChannel[channel] = now;
+                turn = (index + 1) % turns.Count;
+                return true;
+            }
+            return false;
+        }
+
+        private bool MayGo(string channel, Outgoing message, DateTime now)
         {
             if (pausedUntil.TryGetValue(channel, out var until) && now < until) return false;
             if (verifiedLimit > 0) return sent.Count < verifiedLimit;
-            if (privileged.Contains(channel)) return sent.Count < PrivilegedLimit;
+            if (privileged.Contains(channel))
+            {
+                if (!message.Personal && sent.Count >= BusyAt && now - message.Queued < Hold && now - othersUsed < OthersInUse) return false;
+                return sent.Count < PrivilegedLimit;
+            }
             if (lastInChannel.TryGetValue(channel, out var last) && now - last < NormalChannelGap) return false;
-            return sent.Count < NormalLimit;
+            return sent.Count < (message.Personal ? NormalLimit : AnnouncementLimit);
         }
     }
 }

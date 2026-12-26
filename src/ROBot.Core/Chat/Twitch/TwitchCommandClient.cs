@@ -626,6 +626,7 @@ namespace ROBot.Core.Chat.Twitch
             logger.LogDebug($"[TWITCH] Sending Message (Channel: {channel.Name} Message: {message})");
             stats.AddMsgSend(channel.Name, message);
 
+            var personal = !string.IsNullOrEmpty(correlationId) || !string.IsNullOrEmpty(mention);
             if (string.IsNullOrEmpty(correlationId) && !string.IsNullOrEmpty(mention))
             {
                 if (!mention.StartsWith("@"))
@@ -640,7 +641,7 @@ namespace ROBot.Core.Chat.Twitch
             // message); the pacer sends them as Twitch's limits allow and joins short announcements waiting together
             foreach (var part in RavenBot.Core.MessageUtilities.SplitMessage(message))
             {
-                pacer.Enqueue(channelName, part, string.IsNullOrEmpty(correlationId) ? null : correlationId);
+                pacer.Enqueue(channelName, part, string.IsNullOrEmpty(correlationId) ? null : correlationId, personal);
             }
         }
         private async Task<string> ApplyMessageTransformationAsync(ICommandChannel channel, string message)

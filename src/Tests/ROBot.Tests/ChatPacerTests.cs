@@ -65,8 +65,8 @@ namespace ROBot.Tests
         public void JoinedMessagesStayUnderTwitchsLength()
         {
             var pacer = Create();
-            var line = new string('x', 120);
-            for (var i = 0; i < 10; i++) pacer.Enqueue("zerratar", line);
+            var line = new string('x', 119);
+            for (var i = 0; i < 10; i++) pacer.Enqueue("zerratar", line + i);
             var first = TakeAll(pacer).Single();
             Assert.IsTrue(first.Text.Length <= ChatPacer.MaxLength);
             Assert.AreEqual(4 * 120 + 3, first.Text.Length);
@@ -87,7 +87,7 @@ namespace ROBot.Tests
         public void AllChannelsShareTheAccountsTwenty()
         {
             var pacer = Create();
-            for (var i = 0; i < 30; i++) pacer.Enqueue("channel" + i, "hi");
+            for (var i = 0; i < 30; i++) pacer.Enqueue("channel" + i, "hi", "id" + i);
             Assert.AreEqual(ChatPacer.NormalLimit, TakeAll(pacer).Count);
             now = now.AddSeconds(10);
             Assert.AreEqual(0, TakeAll(pacer).Count);
@@ -126,7 +126,84 @@ namespace ROBot.Tests
             TakeAll(pacer);
             now = now.AddMinutes(3);
             Assert.AreEqual(0, TakeAll(pacer).Count);
-            Assert.AreEqual(25 - ChatPacer.NormalLimit, pacer.Dropped);
+            Assert.AreEqual(25 - ChatPacer.AnnouncementLimit, pacer.Dropped);
+        }
+
+        [TestMethod]
+        public void AnswersGoBeforeAnnouncements()
+        {
+            var pacer = Create();
+            pacer.Enqueue("a", "loot 1");
+            pacer.Enqueue("a", "loot 2");
+            pacer.Enqueue("a", "answer 1", "id1");
+            pacer.Enqueue("a", "@you, answer 2", personal: true);
+            var order = new List<string>();
+            for (var i = 0; i < 4; i++)
+            {
+                order.AddRange(TakeAll(pacer).Select(m => m.Text));
+                now = now.AddSeconds(1.2);
+            }
+            Assert.AreEqual("answer 1|@you, answer 2|loot 1|loot 2", string.Join("|", order));
+        }
+
+        [TestMethod]
+        public void AnnouncementsLeaveRoomForAnswers()
+        {
+            var pacer = Create();
+            for (var i = 0; i < 30; i++) pacer.Enqueue("c" + i, "hi");
+            Assert.AreEqual(ChatPacer.AnnouncementLimit, TakeAll(pacer).Count);
+            pacer.Enqueue("small", "answer", "id");
+            Assert.AreEqual("answer", TakeAll(pacer).Single().Text);
+        }
+
+        [TestMethod]
+        public void ABusyModeratorChannelDoesNotStarveTheOthers()
+        {
+            var pacer = Create();
+            pacer.SetPrivileged("big", true);
+            var waits = new List<double>();
+            var asked = new Dictionary<string, DateTime>();
+            for (var tick = 0; tick < 600 * 4; tick++)
+            {
+                now = now.AddMilliseconds(250);
+                pacer.Enqueue("big", "drop " + tick); // four announcements a second
+                if (tick % 40 == 0)
+                {
+                    pacer.Enqueue("small", "answer " + tick, "id" + tick);
+                    asked["id" + tick] = now;
+                }
+                foreach (var m in TakeAll(pacer).Where(m => m.ReplyTo != null)) waits.Add((now - asked[m.ReplyTo]).TotalSeconds);
+            }
+            Assert.IsTrue(waits.Count >= 59, "every answer was sent: " + waits.Count);
+            Assert.IsTrue(waits.Max() < 3, "the longest wait was " + waits.Max());
+        }
+
+        [TestMethod]
+        public void AModeratorChannelIsNotHeldBackWithNobodyElseThere()
+        {
+            var pacer = Create();
+            pacer.SetPrivileged("big", true);
+            for (var i = 0; i < 30; i++)
+            {
+                pacer.Enqueue("big", "drop " + i);
+                Assert.AreEqual(1, TakeAll(pacer).Count);
+            }
+        }
+
+        [TestMethod]
+        public void TheSameLineIsNotSaidTwiceInARow()
+        {
+            var pacer = Create();
+            pacer.Enqueue("a", "The boss calls for help!");
+            pacer.Enqueue("a", "The boss calls for help!");
+            Assert.AreEqual(1, TakeAll(pacer).Count);
+            now = now.AddSeconds(5);
+            pacer.Enqueue("a", "The boss calls for help!");
+            Assert.AreEqual(0, TakeAll(pacer).Count);
+            Assert.AreEqual(2, pacer.Repeats);
+            now = now.AddSeconds(30);
+            pacer.Enqueue("a", "The boss calls for help!");
+            Assert.AreEqual(1, TakeAll(pacer).Count);
         }
 
         [TestMethod]
